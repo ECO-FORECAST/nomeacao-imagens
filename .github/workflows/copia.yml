@@ -1,0 +1,29 @@
+name: Copia das imagens
+on:
+  schedule:
+    - cron: '20 */3 * * *'
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/copia.yml']
+permissions:
+  contents: write
+concurrency: copia
+jobs:
+  copia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -e
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/ECO-FORECAST/nomeacaoconcursos.git /tmp/site
+          git -C /tmp/site sparse-checkout set questoes/img
+          touch .nojekyll
+          if [ -d /tmp/site/questoes/img ]; then rsync -a --checksum --include='*/' --include='*.webp' --exclude='*' /tmp/site/questoes/img/ ./; fi
+          git config user.name robo-imagens
+          git config user.email robo@users.noreply.github.com
+          git add -A
+          git diff --cached --quiet && { echo "nada novo"; exit 0; }
+          git commit -q -m "Imagens das questoes"
+          git push -q
+          echo "imagens no total: $(git ls-files '*.webp' | wc -l)"
